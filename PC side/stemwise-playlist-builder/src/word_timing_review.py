@@ -79,6 +79,40 @@ def _shared_repeat_placements(single, intervals, spoken_owners):
             yield (p,q), (a,d), f'vocal entrance windows [{a},{b}) and [{c},{d}) ms'
 
 
+def _review_clip(media, duration, start, end):
+    clip = {'startMs': max(0, start-1200), 'endMs': min(duration, end+1200)}
+    if media:
+        path = PureWindowsPath(media) if PureWindowsPath(media).is_absolute() else Path(media)
+        clip.update(source=media, url=path.as_uri()+f'#t={clip["startMs"]/1000:.3f},{clip["endMs"]/1000:.3f}')
+    return clip
+
+
+def _following_placement(flag, intervals, accepted, single):
+    """Locate a following word whose selected interval is inside the disputed hold."""
+    from stemwise_engine.recording_repeat_words import _tight
+
+    i, k = flag['line'] - 1, flag['wordIndex'] - 1
+    n, j = (i, k + 1) if k + 1 < len(accepted[i]['words']) else (i + 1, 0)
+    if ((n, j) not in intervals or len(single[i]['words']) != len(accepted[i]['words'])
+            or len(single[n]['words']) != len(accepted[n]['words'])):
+        return None
+    before, after = single[i]['words'][k], single[n]['words'][j]
+    word = display_words(accepted[n]['text'])[j][2]
+    if (before['text'] != flag['word'] or after['text'] != word or before['wordId'] == after['wordId']
+            or not all((_tight(before, 0), _tight(before, 1), _tight(after, 0)))):
+        return None
+    attack, release = before['vocalCropRangeMs']
+    following_attack = after['vocalCropRangeMs'][0]
+    start, end = intervals[n, j]
+    if (max(abs(t - flag['startMs']) for t in attack) > WORD_START_AGREEMENT_MS
+            or not attack[1] <= start < end < release[0] <= release[1] <= following_attack[0]
+            or following_attack[0] - end <= WORD_START_AGREEMENT_MS
+            or not any(r['endMs'] >= end for r in flag.get('releaseAlternatives', ()))):
+        return None
+    return {'line': n + 1, 'wordIndex': j + 1, 'word': word, 'startMs': start, 'endMs': end,
+            'vocalStartRangeMs': following_attack}
+
+
 def inspect(original, published, summary, anchors, duration, media, layers=(), single=(), handoffs=(),
             *, resolved_releases=None, spoken_owners=None, equivalent_estimates=(), misplaced=(),
             instrumental_breaks=()):
@@ -94,16 +128,17 @@ def inspect(original, published, summary, anchors, duration, media, layers=(), s
     counts = Counter()
     flags = []
     intervals = {}
-    def flag(line, k, word, a, b, reason, source, *, other_rendition=False, context=None):
-        lo,hi = context or (a,b)
-        clip = {'startMs': max(0, min(lo,a)-1200), 'endMs': min(duration, max(hi,b)+1200)}
-        if media:
-            path = PureWindowsPath(media) if PureWindowsPath(media).is_absolute() else Path(media)
-            clip.update(source=media, url=path.as_uri()+f'#t={clip["startMs"]/1000:.3f},{clip["endMs"]/1000:.3f}')
+    release_alternatives = {}
+    def flag(line, k, word, a, b, reason, source, *, other_rendition=False, context=None, alternatives=()):
+        lo, hi = context or (a, b)
+        clip = _review_clip(media, duration, min(lo, a), max(hi, b))
         flags.append({'line':line, 'wordIndex':k, 'word':word, 'startMs':a, 'endMs':b,
                       'reason':reason, 'observation':source, 'clip':clip})
         if other_rendition:
             flags[-1]['otherRendition'] = True
+        if alternatives:
+            release_alternatives.setdefault((line, k, a, b), set()).update(
+                (candidate['endMs'], candidate['startMs'], family) for family, candidate in alternatives)
     complete = supported_lines = native_frame_count = 0
     mixed = original.get('language') == 'mul' or len(original.get('componentLanguages', [])) > 1
     for i,r in enumerate(rows):
@@ -161,8 +196,10 @@ def inspect(original, published, summary, anchors, duration, media, layers=(), s
             if len(guide.get('words',[]))==len(tokens) and guide.get('route') in VOCAL_GUIDE_ROUTES:
                 gw = guide['words'][k]
                 if abs(gw['startMs']-a)<=WORD_START_AGREEMENT_MS and gw['endMs']-b>WORD_END_AGREEMENT_MS:
+                    same_owner = 'mms-fa' in eligible
                     flag(i+1,k+1,word,a,b,'possible-clipped-release-on-vocal-view', guide['route'],
-                         other_rendition='mms-fa' not in eligible)
+                         other_rendition=not same_owner,
+                         alternatives=[('mms-fa', gw)] if same_owner else ())
         complete += bool(tokens) and not line_counts['unresolved'] and sum(line_counts.values())==len(tokens)
         supported_lines += bool(tokens) and line_counts['supported']==len(tokens)
         if not tokens or r['publishDecision']['result']=='words':
@@ -181,6 +218,7 @@ def inspect(original, published, summary, anchors, duration, media, layers=(), s
         for k,(_,_,word) in enumerate(tokens):
             selected = intervals.get((i,k))
             conflicting_families = []
+            conflicting_releases = []
             selected_already_flagged = False
             for f,c in full:
                 w = c['words'][k]
@@ -191,20 +229,24 @@ def inspect(original, published, summary, anchors, duration, media, layers=(), s
                          and other['words'][k]['endMs']-w['endMs']>WORD_END_AGREEMENT_MS]
                 if not later:
                     continue
-                later = [word for family,word in later if family in eligible] if f in eligible else []
+                later = [(family, candidate) for family, candidate in later if family in eligible] if f in eligible else []
                 flag(i+1,k+1,word,w['startMs'],w['endMs'],'release-disagreement-in-same-phrase',f,
-                     other_rendition=not later)
+                     other_rendition=not later, alternatives=later)
                 if not later:
                     continue
                 if selected == (w['startMs'], w['endMs']):
                     selected_already_flagged = True
                 elif (selected and abs(selected[0]-w['startMs'])<=WORD_START_AGREEMENT_MS
-                      and abs(selected[1]-w['endMs'])<=WORD_END_AGREEMENT_MS
-                      and any(abs(selected[0]-other['startMs'])<=WORD_START_AGREEMENT_MS
-                              and other['endMs']-selected[1]>WORD_END_AGREEMENT_MS for other in later)):
-                    conflicting_families.append(f)
+                      and abs(selected[1]-w['endMs'])<=WORD_END_AGREEMENT_MS):
+                    matching = [(family, candidate) for family, candidate in later
+                                if abs(selected[0]-candidate['startMs']) <= WORD_START_AGREEMENT_MS
+                                and candidate['endMs']-selected[1] > WORD_END_AGREEMENT_MS]
+                    if matching:
+                        conflicting_families.append(f)
+                        conflicting_releases.extend(matching)
             if conflicting_families and not selected_already_flagged:
-                flag(i+1,k+1,word,*selected,'release-disagreement-in-same-phrase',', '.join(sorted(conflicting_families)))
+                flag(i+1,k+1,word,*selected,'release-disagreement-in-same-phrase',', '.join(sorted(conflicting_families)),
+                     alternatives=conflicting_releases)
     if instrumental_breaks:
         from stemwise_engine.instrumental_break import FLAG
         for row in instrumental_breaks:
@@ -252,9 +294,18 @@ def inspect(original, published, summary, anchors, duration, media, layers=(), s
     acoustic_count = short_count = 0
     estimates = {(r['line'],r['wordIndex'],r['startMs'],r['endMs']) for r in equivalent_estimates}
     estimate_count = 0
+    following_flags = {}
     for item in flags:
         key = (item['line']-1,item['wordIndex']-1)
         selected = intervals.get(key)
+        a, b = item['startMs'], item['endMs']
+        competing = (sorted(release_alternatives.get((item['line'], item['wordIndex'], a, b), ()))
+                     if item['reason'] in RELEASE_FLAGS and not item.get('otherRendition') else [])
+        if competing:
+            item['releaseAlternatives'] = [dict(startMs=start, endMs=end, source=family)
+                                           for end, start, family in competing]
+            earliest = min(start for _, start, _ in competing)
+            item['clip'] = _review_clip(media, duration, min(a, earliest), max(b, competing[-1][0]))
         on_selected = bool(accepted and selected == (item['startMs'],item['endMs']) and not item.get('otherRendition'))
         if on_selected and item['reason'] == SHORT_INTERVAL:
             short_count += 1
@@ -268,6 +319,26 @@ def inspect(original, published, summary, anchors, duration, media, layers=(), s
             item['affectsPublished'] = False
             item['estimatedWithinPolicy'] = True
             estimate_count += 1
+        if (on_selected and competing and published.get('format') == 'regional'
+                and len(single) == len(accepted) and (not mixed or spoken_owners is not None)):
+            following = _following_placement(item, intervals, accepted, single)
+            if following:
+                lo, hi = following['vocalStartRangeMs']
+                following['clip'] = _review_clip(media, duration, min(a, earliest), max(competing[-1][0], hi))
+                item['clip'] = following['clip']
+                item['followingPlacement'] = following
+                position = following['line'], following['wordIndex']
+                following_flags.setdefault(position, {
+                    **following, 'reason': 'differs-from-retained-word-start', 'affectsPublished': True,
+                    'observation': f'Selected interval is inside the preceding hold. '
+                                   f'Check the separate vocal entrance near {lo}–{hi} ms.'})
+    existing_onsets = {(item['line'], item['wordIndex']): item for item in flags
+                       if item['affectsPublished'] and item['reason'] == 'differs-from-retained-word-start'}
+    for position, following in following_flags.items():
+        if position in existing_onsets:
+            existing_onsets[position]['clip'] = following['clip']
+        else:
+            flags.append(following)
     return {'status':'reviewed', 'endpointEvidenceAvailable':True, 'lyricsFound':bool(original.get('text', '').strip()),
             'estimatePolicyClearedFlagCount':estimate_count, 'equivalentTimingEstimates':list(equivalent_estimates),
             'acousticallyClearedFlagCount':acoustic_count,

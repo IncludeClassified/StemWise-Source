@@ -5,7 +5,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULES = (
-    "test_vocal_span_recovery", "test_role_vocal_span_recovery",
+    "test_public_paired_timing", "test_vocal_span_recovery", "test_role_vocal_span_recovery",
     "test_role_phrase_overlap", "test_role_repeat_boundaries",
     "test_held_repeat_release", "test_lead_vowel_observer",
     "test_arabic_coda_release", "test_phrase_final_release", "test_phrase_final_coda",

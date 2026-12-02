@@ -2,6 +2,12 @@
 
 This file records **public repository history only**. It does not imply that the Android application, FLAC decoder, or full model pipeline was independently built, tested, or released.
 
+## December 2, 2026: paired word-boundary review
+
+- Retain matching release alternatives and extend the listening range through the following word's independently supported entrance.
+- Keep the following onset open for its own review even when the previous word's release has been cleared. Detecting the conflict does not automatically retime either word.
+- Exercise the actual timing review, delivery check and generated WAV excerpt with model-free fixtures. See the [reproduction guide](public-bench/ENGINE-REGRESSIONS.md).
+
 ## November 25, 2026: Windows lyric-engine source update
 
 - Added occurrence-specific recovery for sustained vowel releases, clipped words and displaced adjacent entrances.

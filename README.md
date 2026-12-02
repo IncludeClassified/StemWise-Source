@@ -4,9 +4,9 @@ StemWise is an independently maintained, research-oriented Android music player 
 
 > **Status:** Active experimental development. This is a source-only publication snapshot, not a finished product, a qualified standalone build, or a claim of general-purpose alignment accuracy.
 
-## Review the November 25 engine update
+## Review the December 2 engine update
 
-The Windows engine now has focused paths for held vowels that lead directly into another voiced word, clipped words next to displaced entrances, and overlapping lead/choir parts. A delivery guard rejects words that cross a verified instrumental break, and the preview can report timed copies of known lead lines without authorizing publication.
+A clipped sung word and its neighbor can both have timestamps yet still be wrong: the first word may still be sounding where the second has been placed. The Windows timing review now keeps those two findings separate. When the evidence points to a later entrance, the shared listening clip reaches it, and clearing the first word's release does not clear the second word's onset.
 
 - [Reproduce the engine regressions and see their limits](public-bench/ENGINE-REGRESSIONS.md)
 - [Public changelog](CHANGELOG.md) | [GitHub Actions](https://github.com/IncludeClassified/StemWise-Source/actions)
