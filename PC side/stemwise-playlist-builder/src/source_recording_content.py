@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path, PurePosixPath
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 
 from stemwise_engine.common import (atomic_write_bytes, canonical_lyrics_language,
@@ -79,10 +80,28 @@ def _written_reference_units(words, *, whole_line=False):
     return folded
 
 
+def _expand_arabic_glyphs(text):
+    """Expand contextual forms without interpreting phrase abbreviations."""
+    result = []
+    for character in text:
+        if (unicodedata.name(character, '').startswith('ARABIC ')
+                and unicodedata.decomposition(character).startswith((
+                    '<initial> ', '<medial> ', '<final> ', '<isolated> '))):
+            expanded = unicodedata.normalize('NFKC', character)
+            if all(unicodedata.category(part)[0] in {'L', 'M'} for part in expanded):
+                character = expanded
+        result.append(character)
+    return ''.join(result)
+
+
 def _covers_published_lines(original, published_text):
     """Written-body coverage only; recognition and performed repeat counts are separate."""
     from stemwise_engine.lyric_comparison import units
     language = original['language']
+    languages = {canonical_lyrics_language(code).split('-', 1)[0]
+                 for code in (language, *original.get('componentLanguages', ()))}
+    if 'ar' in languages:
+        published_text = _expand_arabic_glyphs(published_text)
     published = _written_reference_units(units(published_text, language))
     lines = [_written_reference_units(units(line, language), whole_line=True)
         for line in performance_lines(original['text']) if line]

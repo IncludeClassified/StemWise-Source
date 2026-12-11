@@ -11,6 +11,7 @@ These fixtures exercise the actual source, unlike the separate [synthetic scorin
 | Instrumental break | A verified break conflict blocks delivery; synthetic controls distinguish vocal decay from continuing voice. | Detection without usable stems and a matched guide. |
 | Arabic phrase endings | A held vowel can end in a quiet breath or fade into a rest. The masked case requires a sustained drop in both vocal views; an interrupted vowel, short rest or disagreement is rejected. | That a quiet breath removed by separation is absent from the mix. |
 | Turkish endings before a break | A lead consonant can stop before continuing backing. The fixture requires agreement between the lead and pooled vocals and checks for competing vocal parts. | Recovery when the vocal part is ambiguous or the guide is off. |
+| Arabic contextual glyphs in published sources | Shaped Arabic letters and letter ligatures can cover the same written words. Changed letters, vowel marks, word boundaries, and phrase abbreviations are not treated as equivalent. | That a source is authentic or that the words match a recording. |
 | Provider lyric formatting | CRLF input and trailing ASCII spaces or tabs are cleaned while interior spacing and stanza breaks are preserved. | That the acquired wording matches the performance. |
 
 
@@ -24,7 +25,7 @@ python -m pip install --no-deps --editable "PC side"
 python -B public-bench/run_engine_regressions.py
 ```
 
-The December 2 update passed 47 checks using Python 3.12 on Linux: 45 timing checks and two text-normalization checks. The November 25 follow-up passed 43 focused checks in a separate Windows checkout with Python 3.13: 41 timing checks and two text-normalization checks. The public snapshot includes selected timing and intake changes, not the full recording-review or delivery workflow. End-to-end acquisition was not verified: the broader acquisition tests hit Windows file-operation permission errors in the test environment.
+The December 12 update passed 49 model-free checks with Python 3.12 on Linux: 45 timing checks and four provider-text and written-reference checks. The December 2 update passed 47 checks using Python 3.12 on Linux: 45 timing checks and two text-normalization checks. The November 25 follow-up passed 43 focused checks in a separate Windows checkout with Python 3.13: 41 timing checks and two text-normalization checks. The public snapshot includes selected timing and intake changes, not the full recording-review or delivery workflow. End-to-end acquisition was not verified: the broader acquisition tests hit Windows file-operation permission errors in the test environment.
 
 The fixtures use generated audio, constructed phoneme traces and controlled timing data. No accounts, private tracks, downloaded music or model weights are needed. The [public workflow](../.github/workflows/public-source-checks.yml) uses the same entry point. Consult [GitHub Actions](https://github.com/IncludeClassified/StemWise-Source/actions) for the result of a specific commit.
 

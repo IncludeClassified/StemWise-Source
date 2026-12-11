@@ -2,6 +2,12 @@
 
 This file records **public repository history only**. It does not imply that the Android application, FLAC decoder, or full model pipeline was independently built, tested, or released.
 
+## December 12, 2026: Arabic glyph comparison
+
+- Compare contextual Arabic presentation forms and letter ligatures in published lyric sources without rewriting the displayed lyrics.
+- Keep word boundaries and pronunciation marks significant. Phrase abbreviations are not expanded into multiple words.
+- Cover monolingual and mixed-language inputs with model-free fixtures, including changed text and abbreviation rejection.
+
 ## December 2, 2026: paired word-boundary review
 
 - Retain matching release alternatives and extend the listening range through the following word's independently supported entrance.

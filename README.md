@@ -4,14 +4,14 @@ StemWise is an independently maintained, research-oriented Android music player 
 
 > **Status:** Active experimental development. This is a source-only publication snapshot, not a finished product, a qualified standalone build, or a claim of general-purpose alignment accuracy.
 
-## Review the December 2 engine update
+## Review the December 12 engine update
 
-A clipped sung word and its neighbor can both have timestamps yet still be wrong: the first word may still be sounding where the second has been placed. The Windows timing review now keeps those two findings separate. When the evidence points to a later entrance, the shared listening clip reaches it, and clearing the first word's release does not clear the second word's onset.
+The Windows lyric engine can now compare Arabic lyrics from published captions or descriptions even when the source uses contextual glyphs such as the lam-alef ligature. It expands the glyphs for comparison only: the original lyric text is unchanged, and changes to letters, vowel marks, or word boundaries still fail the check.
 
-- [Reproduce the engine regressions and see their limits](public-bench/ENGINE-REGRESSIONS.md)
+- [Reproduce the engine checks and see their limits](public-bench/ENGINE-REGRESSIONS.md)
 - [Public changelog](CHANGELOG.md) | [GitHub Actions](https://github.com/IncludeClassified/StemWise-Source/actions)
 
-The regressions exercise the actual engine using synthetic signals, constructed phoneme traces and controlled fixtures. They do not establish real-song accuracy or qualify the full Android/Windows build.
+The fixtures also cover a clipped sung word next to a misplaced entrance: clearing the first word’s release does not clear the second word’s onset. They exercise engine source with generated audio and controlled text, not real-song accuracy or the full Android/Windows build.
 
 ## Why this work matters
 
